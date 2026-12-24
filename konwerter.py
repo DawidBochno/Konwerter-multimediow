@@ -349,15 +349,25 @@ def gui():
     import tkinter as tk
     from tkinter import filedialog, ttk, scrolledtext
 
+    try:  # ostry tekst na ekranach ze skalowaniem 125/150%
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass
     try:  # przeciaganie plikow z Eksploratora; bez biblioteki program dziala, tylko bez tego
         from tkinterdnd2 import TkinterDnD, DND_FILES
         root = TkinterDnD.Tk()
     except ImportError:
         root, DND_FILES = tk.Tk(), None
-    root.title("Konwerter multimediow")
+    root.title("Konwerter multimediów")
     cfg = load_settings()
-    root.geometry(cfg.get("size", "900x740"))
-    pad = dict(padx=6, pady=3)
+    skala = root.winfo_fpixels("1i") / 96
+    px = lambda n: int(n * skala)
+    ekran = lambda w, h: (min(px(w), root.winfo_screenwidth() - 40),
+                          min(px(h), root.winfo_screenheight() - 80))
+    m, gap = px(12), px(4)  # margines okna, odstep
+    root.geometry(cfg.get("size") or "%dx%d" % ekran(900, 780))
+    root.minsize(*ekran(760, 640))
     out_default = os.path.join(APP_DIR, "OUTPUT")
     in_dir = os.path.join(APP_DIR, "INPUT")
 
@@ -371,28 +381,28 @@ def gui():
     stop = threading.Event()
 
     # --- ustawienia
-    top = ttk.LabelFrame(root, text="Co zrobic")
-    top.pack(fill="x", **pad)
-    ttk.Label(top, text="Konwertuj:").grid(row=0, column=0, sticky="w", **pad)
+    top = ttk.LabelFrame(root, text="Co zrobić")
+    top.pack(fill="x", padx=m, pady=(m, 0))
+    ttk.Label(top, text="Konwertuj:").grid(row=0, column=0, sticky="w", padx=2 * gap, pady=gap)
     kf = ttk.Frame(top)
     kf.grid(row=0, column=1, sticky="w")
-    ttk.Radiobutton(kf, text="Obrazy", variable=v_kind, value="obraz").pack(side="left", padx=6)
-    ttk.Radiobutton(kf, text="Wideo", variable=v_kind, value="wideo").pack(side="left", padx=6)
-    ttk.Label(top, text="Na format:").grid(row=1, column=0, sticky="w", **pad)
-    cb_fmt = ttk.Combobox(top, textvariable=v_fmt, state="readonly", width=52)
-    cb_fmt.grid(row=1, column=1, sticky="w", **pad)
-    ttk.Label(top, text="Jakosc:").grid(row=2, column=0, sticky="w", **pad)
+    ttk.Radiobutton(kf, text="Obrazy", variable=v_kind, value="obraz").pack(side="left", padx=gap)
+    ttk.Radiobutton(kf, text="Wideo", variable=v_kind, value="wideo").pack(side="left", padx=gap)
+    ttk.Label(top, text="Na format:").grid(row=1, column=0, sticky="w", padx=2 * gap, pady=gap)
+    cb_fmt = ttk.Combobox(top, textvariable=v_fmt, state="readonly", width=56)
+    cb_fmt.grid(row=1, column=1, sticky="w", padx=2 * gap, pady=gap)
+    ttk.Label(top, text="Jakość:").grid(row=2, column=0, sticky="w", padx=2 * gap, pady=gap)
     ttk.Combobox(top, textvariable=v_q, values=list(QUALITY), state="readonly",
-                 width=20).grid(row=2, column=1, sticky="w", **pad)
+                 width=20).grid(row=2, column=1, sticky="w", padx=2 * gap, pady=gap)
     lbl_size = ttk.Label(top)
-    lbl_size.grid(row=3, column=0, sticky="w", **pad)
+    lbl_size.grid(row=3, column=0, sticky="w", padx=2 * gap, pady=gap)
     cb_size = ttk.Combobox(top, textvariable=v_size, state="readonly", width=12)
-    cb_size.grid(row=3, column=1, sticky="w", **pad)
+    cb_size.grid(row=3, column=1, sticky="w", padx=2 * gap, pady=gap)
     lbl_mb = ttk.Label(top, text="Maks. rozmiar pliku (MB):")
-    lbl_mb.grid(row=4, column=0, sticky="w", **pad)
+    lbl_mb.grid(row=4, column=0, sticky="w", padx=2 * gap, pady=gap)
     ent_mb = ttk.Entry(top, textvariable=v_mb, width=8)
-    ent_mb.grid(row=4, column=1, sticky="w", **pad)
-    ttk.Label(top, text="tylko wideo -> MP4, puste = bez limitu").grid(row=4, column=1, sticky="w", padx=90)
+    ent_mb.grid(row=4, column=1, sticky="w", padx=2 * gap, pady=gap)
+    ttk.Label(top, text="tylko wideo -> MP4, puste = bez limitu").grid(row=4, column=1, sticky="w", padx=px(90))
 
     def on_kind(*_):
         table = IMAGE_OUT if v_kind.get() == "obraz" else VIDEO_OUT
@@ -400,7 +410,7 @@ def gui():
         keys = list(table)
         cur = v_fmt.get().split(" - ")[0]
         cb_fmt.current(keys.index(cur) if cur in keys else 0)
-        lbl_size.config(text="Maks. dluzszy bok (px):" if v_kind.get() == "obraz" else "Maks. wysokosc (px):")
+        lbl_size.config(text="Maks. dłuższy bok (px):" if v_kind.get() == "obraz" else "Maks. wysokość (px):")
         cb_size["values"] = SIZES[v_kind.get()]
         if v_size.get() not in SIZES[v_kind.get()]:
             v_size.set("Oryginal")
@@ -410,8 +420,8 @@ def gui():
     on_kind()
 
     # --- lista plikow
-    lf = ttk.LabelFrame(root, text="Pliki" + (" - przeciagnij tutaj pliki lub foldery" if DND_FILES else ""))
-    lf.pack(fill="both", expand=True, **pad)
+    lf = ttk.LabelFrame(root, text="Pliki" + (" - przeciągnij tutaj pliki lub foldery" if DND_FILES else ""))
+    lf.pack(fill="both", expand=True, padx=m, pady=(2 * gap, 0))
     lb = tk.Listbox(lf, selectmode="extended", height=8, activestyle="none")
     sb = ttk.Scrollbar(lf, command=lb.yview)
     lb.config(yscrollcommand=sb.set)
@@ -426,8 +436,8 @@ def gui():
         for i, p in enumerate(items, 1):
             lb.insert("end", "%2d.  %s   (%s, %s)" % (i, os.path.basename(p), kind_of(p), fsize(p)))
         nv = sum(kind_of(p) == "wideo" for p in items)
-        status.config(text="Plikow: %d (obrazy: %d, wideo: %d)" % (len(items), len(items) - nv, nv) if items
-                      else "Lista jest pusta - dodaj pliki przyciskiem lub przeciagnij je na liste.")
+        status.config(text="Plików: %d (obrazy: %d, wideo: %d)" % (len(items), len(items) - nv, nv) if items
+                      else "Lista jest pusta - dodaj pliki przyciskiem lub przeciągnij je na listę.")
 
     def add(paths):
         skipped = []
@@ -465,24 +475,26 @@ def gui():
     types = [("Obrazy i wideo", " ".join("*" + e for e in IMG_IN + VID_IN))]
     for text, cmd in (("Dodaj pliki...", lambda: add(filedialog.askopenfilenames(filetypes=types, initialdir=in_dir))),
                       ("Dodaj folder...", lambda: add([d] if (d := filedialog.askdirectory(initialdir=in_dir)) else [])),
-                      ("Usun z listy", remove), ("Wyczysc liste", clear)):
+                      ("Usuń z listy", remove), ("Wyczyść listę", clear)):
         ttk.Button(side, text=text, command=cmd, width=16).pack(pady=2)
-    status.pack(anchor="w", padx=12)
+    status.pack(anchor="w", padx=m)
 
     # --- wynik, przyciski, postep, log
     f = ttk.Frame(root)
-    f.pack(fill="x", **pad)
-    ttk.Label(f, text="Folder wyjsciowy:").grid(row=0, column=0, sticky="w", **pad)
-    ttk.Entry(f, textvariable=v_out, width=70).grid(row=0, column=1, **pad)
+    f.pack(fill="x", padx=m, pady=(2 * gap, 0))
+    f.columnconfigure(1, weight=1)
+    ttk.Label(f, text="Folder wyników:").grid(row=0, column=0, sticky="w", padx=(0, 2 * gap), pady=gap)
+    ttk.Entry(f, textvariable=v_out).grid(row=0, column=1, sticky="ew", pady=gap)
     ttk.Button(f, text="Wybierz...", command=lambda: v_out.set(
-        filedialog.askdirectory() or v_out.get())).grid(row=0, column=2, **pad)
+        filedialog.askdirectory() or v_out.get())).grid(row=0, column=2, padx=(2 * gap, 0), pady=gap)
 
+    # --- pasek akcji: glowny przycisk zawsze pierwszy z lewej
     bar = ttk.Frame(root)
-    bar.pack(pady=4)
-    btn = ttk.Button(bar, text="Konwertuj")
-    btn.pack(side="left", padx=6)
+    bar.pack(fill="x", padx=m, pady=(m, 2 * gap))
+    btn = ttk.Button(bar, text="Konwertuj", default="active", width=18)
+    btn.pack(side="left", ipady=gap)
     btn_stop = ttk.Button(bar, text="Przerwij", state="disabled")
-    btn_stop.pack(side="left", padx=6)
+    btn_stop.pack(side="left", padx=(2 * gap, 0), ipady=gap)
 
     def open_out():
         out = v_out.get().strip('" ')
@@ -490,11 +502,11 @@ def gui():
             os.makedirs(out, exist_ok=True)
             os.startfile(out)
 
-    ttk.Button(bar, text="Otworz folder wynikow", command=open_out).pack(side="left", padx=6)
+    ttk.Button(bar, text="Otwórz folder wyników", command=open_out).pack(side="left", padx=(2 * gap, 0), ipady=gap)
     pbar = ttk.Progressbar(root, maximum=100)
-    pbar.pack(fill="x", **pad)
-    log_box = scrolledtext.ScrolledText(root, height=9)
-    log_box.pack(fill="both", expand=True, **pad)
+    pbar.pack(fill="x", padx=m, pady=(0, 2 * gap))
+    log_box = scrolledtext.ScrolledText(root, height=7, font=("Consolas", 9))
+    log_box.pack(fill="both", expand=True, padx=m, pady=(0, m))
 
     def log(msg):
         def put():
@@ -538,6 +550,15 @@ def gui():
     btn.config(command=start)
     btn_stop.config(command=lambda: (stop.set(), log("Przerywanie...")))
 
+    def enter(ev):
+        if ev.widget.winfo_class() == "TButton":
+            ev.widget.invoke()
+        elif ev.widget.winfo_class() != "Text":
+            btn.invoke()
+
+    root.bind("<Return>", enter)
+    btn.focus_set()
+
     def on_close():
         out = v_out.get().strip('" ')
         save_settings({"kind": v_kind.get(), "fmt": v_fmt.get().split(" - ")[0], "q": v_q.get(),
@@ -546,7 +567,7 @@ def gui():
                        "out": "" if os.path.normpath(out) == os.path.normpath(out_default) else out,
                        # zminimalizowane/zmaksymalizowane okno - zostaje poprzedni rozmiar
                        "size": "%dx%d" % (root.winfo_width(), root.winfo_height())
-                       if root.state() == "normal" else cfg.get("size", "900x740")})
+                       if root.state() == "normal" else cfg.get("size", "")})
         stop.set()
         if _proc is not None and _proc.poll() is None:
             _proc.kill()  # watek usunie niedokonczony plik
